@@ -1,0 +1,6 @@
+openwrt/
+release/
+verify-*/
+*.log
+*.zip
+__pycache__/

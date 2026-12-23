@@ -1,0 +1,146 @@
+name: Build TYFZA1 (4GE + 2.5G)
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: 'ImmortalWrt 源码分支或提交（默认同步 master）'
+        type: string
+        default: master
+      publish_release:
+        description: '成功后发布固件'
+        type: boolean
+        default: true
+  schedule:
+    - cron: '0 16 * * *'
+  push:
+    branches: [main]
+    paths: ['configs/**', 'package/**', 'files/**', 'patches/**', 'scripts/**', '.github/workflows/build.yml']
+permissions:
+  contents: read
+concurrency:
+  group: tyfza1-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [4ge, 2p5g]
+    env:
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+          df -h
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang lld llvm flex bison gawk gettext git libncurses-dev libssl-dev python3 python3-setuptools python3-pyelftools rsync swig unzip zlib1g-dev file wget curl zstd libelf-dev libgmp-dev libmpc-dev libmpfr-dev texinfo cmake ninja-build pkgconf libtool autoconf automake gperf help2man device-tree-compiler cpio bzip2 xz-utils patch ccache gcc-multilib g++-multilib
+          rustup toolchain install 1.96.1 --profile minimal
+          rustup default 1.96.1
+          rustup target add aarch64-unknown-linux-musl
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Clone upstream
+        env:
+          SOURCE_REF: ${{ inputs.source_ref || 'master' }}
+        run: |
+          git init openwrt
+          git -C openwrt remote add origin https://github.com/crysister/rtl9617c-immortalwrt.git
+          git -C openwrt fetch --depth 1 origin "$SOURCE_REF"
+          git -C openwrt checkout --detach FETCH_HEAD
+          git -C openwrt rev-parse HEAD | tee source-version.txt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            openwrt/dl
+            openwrt/.ccache
+          key: tyfza1-${{ matrix.device }}-${{ hashFiles('configs/**', 'patches/**', 'scripts/**', 'package/**') }}-${{ github.run_id }}
+          restore-keys: |
+            tyfza1-${{ matrix.device }}-${{ hashFiles('configs/**', 'patches/**', 'scripts/**', 'package/**') }}-
+            tyfza1-${{ matrix.device }}-
+      - name: Update feeds
+        run: |
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          git -C feeds/rtl9617c submodule status > ../hardware-source-versions.txt
+      - name: Configure model and custom packages
+        run: python3 scripts/prepare.py openwrt '${{ matrix.device }}'
+      - name: Download and build
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/openwrt/.ccache
+        run: |
+          set -o pipefail
+          cd openwrt
+          make download -j"$(nproc)" 2>&1 | tee ../download.log
+          make -j"$(nproc)" 2>&1 | tee ../build.log || make -j1 V=s 2>&1 | tee ../build-retry.log
+          ccache -s || true
+      - name: Verify final FIT contents
+        run: python3 scripts/verify.py openwrt '${{ matrix.device }}' | tee verification.txt
+      - name: Collect firmware
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          mkdir -p release
+          cp openwrt/bin/targets/taurus/generic/*"tyfza1_${DEVICE}"*.itb release/
+          cp openwrt/bin/targets/taurus/generic/*"tyfza1_${DEVICE}".manifest release/
+          cp openwrt/bin/targets/taurus/generic/{config.buildinfo,feeds.buildinfo,version.buildinfo} release/
+          cp source-version.txt hardware-source-versions.txt verification.txt release/
+          cp openwrt/.config release/final.config
+          (cd release; sha256sum ./*.itb ./*.manifest ./*.txt ./*.buildinfo ./final.config > SHA256SUMS)
+          (cd release; sha256sum -c SHA256SUMS)
+          (cd release; zip -q -r "../TYFZA1-${DEVICE}-${GITHUB_RUN_NUMBER}.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.device }}
+          path: TYFZA1-*.zip
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-${{ matrix.device }}
+          path: |
+            *.log
+            source-version.txt
+            hardware-source-versions.txt
+            verification.txt
+            openwrt/.config
+          retention-days: 7
+  publish:
+    needs: build
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_release }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          merge-multiple: true
+          path: firmware
+      - name: Publish both models
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="tyfza1-$(TZ=Asia/Shanghai date +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          cat > /tmp/release-notes.txt <<'EOF'
+          TYFZA1 四千兆与 2.5G，共用源码和定制配置，分别提供机型镜像。
+          Linux 6.18.70；SSR Plus+、EasyTier、DDNS、ACME；猫饭 1.3.2（本地全量修订）。
+          新装默认 192.168.1.1，root，密码为空；保留配置升级沿用已有密码。
+          每个压缩包包含 SHA256SUMS、实际源码提交和最终镜像检查结果。
+          仅在两款固件均编译并检查成功后发布；未经实机刷写验证。
+          需要论坛 rtl9617c/taurus 对应引导及独立 factory 卷布局。
+          EOF
+          gh release create "$tag" firmware/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "TYFZA1 双版本 $(TZ=Asia/Shanghai date +%F) #${GITHUB_RUN_NUMBER}" --notes-file /tmp/release-notes.txt
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt --jq 'map(select(.tagName | startswith("tyfza1-"))) | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' | while read -r old; do
+            [ -z "$old" ] || gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          done

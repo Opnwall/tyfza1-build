@@ -1,0 +1,31 @@
+From: Local TYFZA1 build
+Subject: [PATCH] cfg80211: pass net namespace to 6.18.67 WEXT stub
+
+This build has legacy WEXT disabled. Linux 6.18.67 changed the
+wireless_nlevent_flush stub to take a per-net namespace argument.
+
+--- a/net/wireless/core.c
++++ b/net/wireless/core.c
+@@ -1864,7 +1864,11 @@
+ 		return NOTIFY_DONE;
+ 	}
+ 
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 67) && !IS_ENABLED(CPTCFG_WEXT_CORE)
++	wireless_nlevent_flush(dev_net(dev));
++#else
+ 	wireless_nlevent_flush();
++#endif
+ 
+ 	return NOTIFY_OK;
+ }
+--- a/net/wireless/sysfs.c
++++ b/net/wireless/sysfs.c
+@@ -176,7 +176,7 @@
+ #define WIPHY_PM_OPS NULL
+ #endif
+ 
+-#if LINUX_VERSION_IS_GEQ(7,0,0)
++#if LINUX_VERSION_IS_GEQ(6,18,67)
+ static const struct ns_common *wiphy_namespace(const struct device *d)
+ {
+ 	struct wiphy *wiphy = container_of(d, struct wiphy, dev);
