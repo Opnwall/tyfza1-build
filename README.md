@@ -1,6 +1,5 @@
 # TYFZA1 自动编译（四千兆 + 2.5G）
 
-参考 [Opnwall/zwrt-build](https://github.com/Opnwall/zwrt-build) 的 GitHub Actions 编译、缓存与发布流程。
 基于 [crysister/rtl9617c-immortalwrt](https://github.com/crysister/rtl9617c-immortalwrt) master，统一配置两款 TYFZA1；设备树不同，分别生成对应镜像。
 
 | 版本 | 设备符号 | 成品包 |
