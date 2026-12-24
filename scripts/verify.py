@@ -1,4 +1,4 @@
-import pathlib,subprocess,hashlib,json,sys
+import pathlib,subprocess,hashlib,json,sys,re
 src=pathlib.Path(sys.argv[1]).resolve();device=sys.argv[2];base=src.parent/('verify-'+device);base.mkdir(exist_ok=True);f=src/'bin/targets/taurus/generic'/f'immortalwrt-taurus-generic-tianyi_tyfza1_{device}-squashfs-sysupgrade.itb'
 def prop(node,key):return int(subprocess.check_output(['fdtget','-t','x',str(f),node,key]),16)
 with f.open('rb') as h:
@@ -15,4 +15,16 @@ assets=src/'package/maofan/luci-app-maofan/htdocs/luci-static/resources/maofan-h
 for asset in assets.iterdir():
  if asset.is_file():assert (r/'www/luci-static/resources/maofan-home-revisions/oui'/asset.name).read_bytes()==asset.read_bytes()
 assert len(list(assets.glob('*.svg'))) == 45
-print('PASS: model DTB, blank root password, Maofan 1.3.2 patched assets, OUI icons, requested applications')
+plan=json.loads((src/'menu-plan.json').read_text())
+assert [x['han_count'] for x in plan['second_level']]==sorted(x['han_count'] for x in plan['second_level'])
+merged={}
+for p in sorted((r/'usr/share/luci/menu.d').glob('*.json')):
+ merged.update(json.loads(re.sub(r',(\s*[}\]])',r'\1',p.read_text())))
+for k in plan['removed']:assert k not in merged,k
+for rel in plan['removed_views']:
+ view=rel.split('/resources/view/',1)[-1]
+ assert not (r/'www/luci-static/resources/view'/(view if view.endswith('.js') else view+'.js')).is_file(),view
+for item in plan['second_level']:
+ spec=merged.get(item['path'])
+ if isinstance(spec,dict) and 'order' in spec:assert spec['order']==item['order'],(item['path'],spec['order'],item['order'])
+print('PASS: model DTB, blank root password, Maofan 1.3.2 patched assets, OUI icons, requested applications, LuCI menu customization')

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 import pathlib,subprocess,sys,re,shutil,os
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
+import menu
 repo=pathlib.Path(__file__).resolve().parents[1];src=pathlib.Path(sys.argv[1]).resolve();device=sys.argv[2]
 assert device in ('4ge','2p5g')
 def git(*args,check=True,**kw):return subprocess.run(['git','-C',str(src),*args],check=check,**kw)
@@ -17,6 +19,8 @@ for name in ('maofan','helloworld','easytier-custom'):
  shutil.copytree(repo/'package'/name,src/'package'/name,dirs_exist_ok=True)
 shutil.copytree(repo/'files',src/'files',dirs_exist_ok=True)
 shutil.copy2(repo/'patches/999-linux-6.18.67-wireless-event-flush.patch',src/'package/kernel/mac80211/patches/subsys/')
+plan=menu.apply(src)
+assert not (set(plan['removed']) & {x['path'] for x in plan['second_level']})
 s=(repo/f'configs/tyfza1_{device}.config').read_text()
 goroot=subprocess.check_output(['go','env','GOROOT'],text=True).strip()
 s=re.sub(r'^CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT=.*$',f'CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT="{goroot}"',s,flags=re.M)

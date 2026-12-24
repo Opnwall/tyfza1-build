@@ -94,8 +94,9 @@ jobs:
           cp openwrt/bin/targets/taurus/generic/*"tyfza1_${DEVICE}".manifest release/
           cp openwrt/bin/targets/taurus/generic/{config.buildinfo,feeds.buildinfo,version.buildinfo} release/
           cp source-version.txt hardware-source-versions.txt verification.txt release/
+          cp openwrt/menu-plan.json release/menu-plan.json
           cp openwrt/.config release/final.config
-          (cd release; sha256sum ./*.itb ./*.manifest ./*.txt ./*.buildinfo ./final.config > SHA256SUMS)
+          (cd release; sha256sum ./*.itb ./*.manifest ./*.txt ./*.json ./*.buildinfo ./final.config > SHA256SUMS)
           (cd release; sha256sum -c SHA256SUMS)
           (cd release; zip -q -r "../TYFZA1-${DEVICE}-${GITHUB_RUN_NUMBER}.zip" .)
       - uses: actions/upload-artifact@v4
@@ -113,6 +114,7 @@ jobs:
             source-version.txt
             hardware-source-versions.txt
             verification.txt
+            openwrt/menu-plan.json
             openwrt/.config
           retention-days: 7
   publish:
@@ -135,6 +137,7 @@ jobs:
           cat > /tmp/release-notes.txt <<'EOF'
           TYFZA1 四千兆与 2.5G，共用源码和定制配置，分别提供机型镜像。
           Linux 6.18.70；SSR Plus+、EasyTier、DDNS、ACME；猫饭 1.3.2（本地全量修订）。
+          已移除指定 RTL9617C 页面与「系统 > 插件」；二级菜单按中文标题字数升序排列（详见 menu-plan.json）。
           新装默认 192.168.1.1，root，密码为空；保留配置升级沿用已有密码。
           每个压缩包包含 SHA256SUMS、实际源码提交和最终镜像检查结果。
           仅在两款固件均编译并检查成功后发布；未经实机刷写验证。
