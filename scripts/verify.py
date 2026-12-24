@@ -7,14 +7,17 @@ with f.open('rb') as h:
 compat=subprocess.check_output(['fdtget',str(base/'verified-device.dtb'),'/','compatible']).decode().strip();assert f'tianyi,tyfza1-{device}' in compat
 subprocess.run([str(src/'staging_dir/host/bin/unsquashfs4'),'-f','-d',str(base/'verified-rootfs'),str(base/'verified-rootfs.squashfs')],check=True,stdout=subprocess.DEVNULL)
 r=base/'verified-rootfs';assert (r/'etc/shadow').read_text().splitlines()[0].split(':')[1]==''
-for a,b in [('www/luci-static/resources/maofan/dashboard.js','package/maofan/luci-app-maofan/htdocs/luci-static/resources/maofan/dashboard.js'),('www/luci-static/resources/maofan/overlays.js','package/maofan/luci-app-maofan/htdocs/luci-static/resources/maofan/overlays.js'),('usr/share/maofan/snapshot.uc','package/maofan/maofan-data/root/usr/share/maofan/snapshot.uc')]:
- assert (r/a).read_bytes()==(src/b).read_bytes();print(a,hashlib.sha256((r/a).read_bytes()).hexdigest())
-for p in ['usr/bin/easytier-core','usr/bin/easytier-cli','usr/bin/ssr-redir','usr/bin/xray','usr/lib/acme/client/acme.sh','usr/lib/ddns/dynamic_dns_functions.sh','etc/uci-defaults/99-zz-tyfza1-custom']:assert (r/p).is_file(),p
+# 猫饭主题来自每次编译时下载的最新 Release，镜像内资源需与解包结果一致
+mf=src/'package/maofan'
+for pkg in ['luci-app-maofan','luci-theme-maofan','maofan-data','maofan-stun']:
+ assert (mf/pkg/'Makefile').is_file(),'MaoFan release package missing: '+pkg
+for a,b in [('www/luci-static/resources/maofan/dashboard.js','luci-app-maofan/root/www/luci-static/resources/maofan/dashboard.js'),('www/luci-static/resources/maofan/overlays.js','luci-app-maofan/root/www/luci-static/resources/maofan/overlays.js'),('usr/share/maofan/snapshot.uc','maofan-data/root/usr/share/maofan/snapshot.uc'),('www/luci-static/maofan/cascade.css','luci-theme-maofan/root/www/luci-static/maofan/cascade.css'),('www/luci-static/resources/menu-maofan.js','luci-theme-maofan/root/www/luci-static/resources/menu-maofan.js')]:
+ assert (r/a).read_bytes()==(mf/b).read_bytes(),a;print(a,hashlib.sha256((r/a).read_bytes()).hexdigest())
+for p in ['usr/bin/easytier-core','usr/bin/easytier-cli','usr/bin/ssr-redir','usr/bin/xray','usr/lib/acme/client/acme.sh','usr/lib/ddns/dynamic_dns_functions.sh','etc/uci-defaults/99-zz-tyfza1-custom','usr/libexec/maofan-stun']:assert (r/p).is_file(),p
 assert '/luci-static/maofan' in (r/'etc/uci-defaults/99-zz-tyfza1-custom').read_text()
-assets=src/'package/maofan/luci-app-maofan/htdocs/luci-static/resources/maofan-home-revisions/oui'
-for asset in assets.iterdir():
- if asset.is_file():assert (r/'www/luci-static/resources/maofan-home-revisions/oui'/asset.name).read_bytes()==asset.read_bytes()
-assert len(list(assets.glob('*.svg'))) == 45
+manifest=(src/'bin/targets/taurus/generic'/f'immortalwrt-taurus-generic-tianyi_tyfza1_{device}.manifest').read_text()
+assert re.search(r'^easytier - 2\.7\.2',manifest,re.M),'EasyTier version mismatch in manifest'
+assert re.search(r'^luci-app-easytier - 2\.7\.2',manifest,re.M),'luci-app-easytier version mismatch in manifest'
 plan=json.loads((src/'menu-plan.json').read_text())
 assert [x['han_count'] for x in plan['second_level']]==sorted(x['han_count'] for x in plan['second_level'])
 merged={}
@@ -27,4 +30,4 @@ for rel in plan['removed_views']:
 for item in plan['second_level']:
  spec=merged.get(item['path'])
  if isinstance(spec,dict) and 'order' in spec:assert spec['order']==item['order'],(item['path'],spec['order'],item['order'])
-print('PASS: model DTB, blank root password, Maofan 1.3.2 patched assets, OUI icons, requested applications, LuCI menu customization')
+print('PASS: model DTB, blank root password, MaoFan latest release assets, EasyTier 2.7.2, requested applications, LuCI menu customization')

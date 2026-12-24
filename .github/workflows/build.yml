@@ -57,6 +57,17 @@ jobs:
           git -C openwrt fetch --depth 1 origin "$SOURCE_REF"
           git -C openwrt checkout --detach FETCH_HEAD
           git -C openwrt rev-parse HEAD | tee source-version.txt
+      - name: Download latest MaoFan release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "===== 从 huladabang/luci-theme-maofan 下载最新 Release ====="
+          python3 scripts/install_maofan_release.py openwrt
+          echo "--- 猫饭主题包 ---"
+          grep -H '^PKG_VERSION' openwrt/package/maofan/*/Makefile
+          echo "--- easytier 版本 ---"
+          grep -i VERSION package/easytier-custom/version.mk
+          ls -lh package/easytier-custom/easytier/files/
       - uses: actions/cache@v4
         with:
           path: |
@@ -136,7 +147,7 @@ jobs:
           tag="tyfza1-$(TZ=Asia/Shanghai date +%Y%m%d)-${GITHUB_RUN_NUMBER}"
           cat > /tmp/release-notes.txt <<'EOF'
           TYFZA1 四千兆与 2.5G，共用源码和定制配置，分别提供机型镜像。
-          Linux 6.18.70；SSR Plus+、EasyTier、DDNS、ACME；猫饭 1.3.2（本地全量修订）。
+          Linux 6.18.70；SSR Plus+、EasyTier 2.7.2（内置官方二进制）、DDNS、ACME；猫饭主题（每次编译拉取上游最新 Release，无本地补丁）。
           已移除指定 RTL9617C 页面与「系统 > 插件」；二级菜单按中文标题字数升序排列（详见 menu-plan.json）。
           新装默认 192.168.1.1，root，密码为空；保留配置升级沿用已有密码。
           每个压缩包包含 SHA256SUMS、实际源码提交和最终镜像检查结果。

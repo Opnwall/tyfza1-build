@@ -1,8 +1,9 @@
 include $(TOPDIR)/rules.mk
+PKG_FILES_DIR:=$(dir $(lastword $(MAKEFILE_LIST)))files/
 -include $(dir $(lastword $(MAKEFILE_LIST)))../version.mk
 
 PKG_NAME:=easytier
-PKG_VERSION:=$(or $(EASYTIER_VERSION),2.7.0)
+PKG_VERSION:=$(or $(EASYTIER_VERSION),2.7.2)
 
 ifeq ($(ARCH),mipsel)
 	APP_ARCH:=mipsel
@@ -63,7 +64,11 @@ endef
 
 define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
-	if [ ! -f $(PKG_BUILD_DIR)/easytier-core ]; then \
+	# 优先使用内置官方 v2.7.2 aarch64 二进制；其他架构回退到在线下载
+	if [ -f "$(PKG_FILES_DIR)easytier-core" ]; then \
+		$(CP) $(PKG_FILES_DIR)easytier-core $(PKG_FILES_DIR)easytier-cli \
+			$(PKG_FILES_DIR)easytier-web-embed $(PKG_BUILD_DIR)/; \
+	elif [ ! -f $(PKG_BUILD_DIR)/easytier-core ]; then \
 		wget https://github.com/EasyTier/EasyTier/releases/download/v$(PKG_VERSION)/$(PKG_NAME)-linux-$(APP_ARCH)-v$(PKG_VERSION).zip -O $(PKG_BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION).zip; \
 		unzip -o -j $(PKG_BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION).zip -d $(PKG_BUILD_DIR); \
 		rm -f $(PKG_BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION).zip; \
