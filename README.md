@@ -13,7 +13,7 @@
 
 - Linux 6.18.70，含为该内核维护的兼容补丁。
 - SSR Plus+（SSR 客户端、Xray）、EasyTier 2.7.2、DDNS（Cloudflare / DNSPod）、ACME（含 DNS API）。
-- 猫饭主题每次编译从上游最新 Release 自动拉取（`luci-app-maofan` / `luci-theme-maofan` / `maofan-data` / `maofan-stun`），不再集成本地补丁。
+- 猫饭主题每次编译从上游最新 Release 自动拉取（`luci-app-maofan` / `luci-theme-maofan` / `maofan-data` / `maofan-stun`）。
 - PON / PE / QoS 管理、双频 Wi-Fi 与 WFO。
 - 编译期裁剪 LuCI 菜单：移除 `rtl9617c_pe`、`rtl9617c_qos_v2`、`rtl9617c_offload`、`rtl9617c_vpn`、`rtl9617c_mirror`、`rtl9617c_audit` 及「系统 > 插件」(`admin/system/plugins`) 对应的菜单、视图与跳转链接；其余二级菜单按中文标题汉字数升序排列（含 Lua 控制器菜单），排序清单见 `menu-plan.json`。
 - 默认 192.168.1.1，root，密码为空；保留配置升级沿用原密码。
